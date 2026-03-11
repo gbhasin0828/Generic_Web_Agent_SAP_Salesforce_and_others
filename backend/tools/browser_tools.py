@@ -49,9 +49,19 @@ BROWSER_TOOLS = [
                         "Example: Sign in with Microsoft SSO button, Equipment Management tile, "
                         "Search button, Edit button for EQ-12345"
                     ),
-                }
+                },
+                "is_irreversible": {
+                    "type": "boolean",
+                    "description": (
+                        "Set to true if this click will finalize, post, submit, confirm, "
+                        "or execute a transaction that cannot be undone. "
+                        "Examples: Post Document, Submit Order, Confirm Goods Receipt, "
+                        "Execute Transfer. Set to false for navigation, opening menus, "
+                        "editing fields, or any non-committing action."
+                    ),
+                },
             },
-            "required": ["element_description"],
+            "required": ["element_description", "is_irreversible"],
         },
     },
     {

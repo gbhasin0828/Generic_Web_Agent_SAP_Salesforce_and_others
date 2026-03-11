@@ -3,16 +3,8 @@ prompts/api_prompt.py
 System prompt builder for the SAP pure-DB API agent.
 """
 
-from database.audit import get_schema_info
-
-
-def _format_schema(schema: dict) -> str:
-    lines = ["DATABASE SCHEMA:"]
-    for table, columns in schema.items():
-        lines.append(f"Table: {table}")
-        for col in columns:
-            lines.append(f"  - {col['column']} ({col['type']})")
-    return "\n".join(lines)
+from database.utils import get_schema_info
+from prompts.schema_context import build_schema_section
 
 
 def build_api_prompt() -> str:
@@ -42,4 +34,4 @@ TOOL USAGE:
 - NEVER guess column names. Always derive them from the schema injected at the bottom of this prompt. If a column is not listed there, it does not exist.
 - Before any write, run execute_sql_query to confirm the record exists and to read its current field values.
 
-{_format_schema(schema)}"""
+{build_schema_section(schema)}"""

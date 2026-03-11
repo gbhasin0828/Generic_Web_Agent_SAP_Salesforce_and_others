@@ -4,7 +4,7 @@ Claude tool definitions and executor for direct SQLite database access.
 Generic — no hardcoded table names, column names, or domain concepts.
 """
 
-from database.audit import execute_natural_query, execute_write_query
+from database.utils import execute_natural_query, execute_write_query
 
 # ── Tool definitions ───────────────────────────────────────────────────────────
 

@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salesforce Lightning - Eli Lilly & Company</title>
+    <style>
+        /* ===== Salesforce Lightning Theme ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Salesforce Sans', Arial, Helvetica, sans-serif;
+            background-color: #f3f2f2;
+            color: #181818;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Shell Bar */
+        .shell-bar {
+            background-color: #0176D3;
+            color: #ffffff;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .shell-logo {
+            font-size: 18px; font-weight: 700;
+            letter-spacing: 1px; margin-right: 16px;
+        }
+        .shell-title {
+            font-size: 14px; opacity: 0.9; flex: 1;
+        }
+        .shell-bar-back {
+            background: none; border: none; color: #ffffff;
+            font-size: 20px; cursor: pointer;
+            margin-right: 12px; padding: 4px 8px; border-radius: 4px;
+        }
+        .shell-bar-back:hover { background-color: rgba(255,255,255,0.15); }
+        .shell-avatar {
+            width: 32px; height: 32px; border-radius: 50%;
+            background-color: #032D60;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; font-weight: 600; color: #ffffff;
+        }
+
+        /* Page Container */
+        .page { display: none; min-height: calc(100vh - 48px); }
+        .page.active { display: block; }
+        .page-content { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        .page-header {
+            font-size: 24px; font-weight: 600;
+            color: #181818; margin-bottom: 20px;
+        }
+
+        /* Cards */
+        .card {
+            background-color: #ffffff; border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px; margin-bottom: 16px;
+        }
+        .card-title {
+            font-size: 16px; font-weight: 600; color: #181818;
+            margin-bottom: 16px; padding-bottom: 8px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-block; padding: 8px 24px;
+            border: none; border-radius: 4px;
+            font-size: 14px; font-weight: 600;
+            cursor: pointer; text-align: center;
+            transition: background-color 0.15s;
+        }
+        .btn-primary { background-color: #0176D3; color: #ffffff; }
+        .btn-primary:hover { background-color: #014486; }
+        .btn-secondary { background-color: #ffffff; color: #0176D3; border: 1px solid #0176D3; }
+        .btn-secondary:hover { background-color: #f3f2f2; }
+        .btn-success { background-color: #2E844A; color: #ffffff; }
+        .btn-success:hover { background-color: #1e5c33; }
+        .btn-danger { background-color: #BA0517; color: #ffffff; }
+        .btn-danger:hover { background-color: #8e0311; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Tables */
+        .data-table {
+            width: 100%; border-collapse: collapse;
+            background-color: #ffffff; border-radius: 8px;
+            overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .data-table thead { background-color: #f3f2f2; }
+        .data-table th {
+            text-align: left; padding: 12px 16px;
+            font-size: 13px; font-weight: 600; color: #444;
+            border-bottom: 2px solid #e5e5e5;
+        }
+        .data-table td {
+            padding: 12px 16px; font-size: 14px;
+            color: #181818; border-bottom: 1px solid #f0f0f0;
+        }
+        .data-table tbody tr:hover { background-color: #f0f7ff; cursor: pointer; }
+
+        /* Status badges */
+        .status-badge {
+            display: inline-block; padding: 2px 10px;
+            border-radius: 12px; font-size: 12px; font-weight: 600;
+        }
+        .status-active   { background: #d4edda; color: #2E844A; }
+        .status-inactive { background: #f8d7da; color: #BA0517; }
+        .status-open     { background: #d0e8ff; color: #0176D3; }
+        .status-closed   { background: #e5e5e5; color: #444; }
+        .status-won      { background: #d4edda; color: #2E844A; }
+        .status-new      { background: #fff3cd; color: #C07B00; }
+        .status-working  { background: #d0e8ff; color: #0176D3; }
+
+        /* Form */
+        .form-group { margin-bottom: 16px; }
+        .form-label { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; }
+        .form-value { font-size: 14px; color: #181818; padding: 6px 0; }
+        .form-input {
+            width: 100%; padding: 8px 12px;
+            border: 1px solid #dddbda; border-radius: 4px;
+            font-size: 14px; color: #181818; outline: none;
+        }
+        .form-input:focus { border-color: #0176D3; box-shadow: 0 0 0 2px rgba(1,118,211,0.2); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+
+        /* Tiles */
+        .tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .tile {
+            background: #ffffff; border-radius: 8px;
+            padding: 24px 20px; text-align: center;
+            cursor: pointer; transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .tile:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); transform: translateY(-2px); }
+        .tile-icon { font-size: 32px; margin-bottom: 10px; }
+        .tile-label { font-size: 14px; font-weight: 600; color: #181818; }
+        .tile-desc { font-size: 12px; color: #666; margin-top: 4px; }
+
+        /* Login */
+        .login-page {
+            min-height: calc(100vh - 48px);
+            display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #032D60 0%, #0176D3 100%);
+        }
+        .login-box {
+            background: #ffffff; border-radius: 8px;
+            padding: 40px; width: 380px; text-align: center;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+        .login-logo { font-size: 28px; font-weight: 700; color: #0176D3; margin-bottom: 4px; }
+        .login-subtitle { font-size: 14px; color: #666; margin-bottom: 8px; }
+        .login-company { font-size: 13px; font-weight: 600; color: #181818; margin-bottom: 24px; }
+        .login-divider { border: none; border-top: 1px solid #e5e5e5; margin: 16px 0; }
+        .login-sso-btn {
+            width: 100%; padding: 12px;
+            background: #0176D3; color: #ffffff;
+            border: none; border-radius: 4px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .login-sso-btn:hover { background: #014486; }
+        .login-loading { margin-top: 16px; font-size: 13px; color: #666; display: none; }
+
+        /* Message bar */
+        .message-bar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            padding: 12px 24px; border-radius: 6px;
+            font-size: 14px; font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: none; z-index: 999;
+        }
+        .message-bar.success { background: #d4edda; color: #2E844A; }
+        .message-bar.error   { background: #f8d7da; color: #BA0517; }
+        .message-bar.info    { background: #d0e8ff; color: #0176D3; }
+    </style>
+</head>
+<body>
+
+<!-- Message Bar -->
+<div class="message-bar" id="messageBar"></div>
+
+<!-- ── Shell Bar ── -->
+<div class="shell-bar">
+    <div class="shell-logo">☁ Salesforce</div>
+    <div class="shell-title">Eli Lilly &amp; Company</div>
+    <div class="shell-avatar">EL</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- LOGIN PAGE                                             -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-login" class="page active">
+    <div class="login-page">
+        <div class="login-box">
+            <div class="login-logo">☁ Salesforce</div>
+            <div class="login-subtitle">Lightning Experience</div>
+            <hr class="login-divider">
+            <div class="login-company">Eli Lilly &amp; Company</div>
+            <button class="login-sso-btn" id="btnSSO" onclick="handleSSO()">
+                Sign in with SSO
+            </button>
+            <div class="login-loading" id="loginLoading">Authenticating... Please wait.</div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- LAUNCHPAD                                              -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-launchpad" class="page">
+    <div class="page-content">
+        <div class="page-header">App Launcher</div>
+        <div class="tile-grid">
+            <div class="tile" onclick="showPage('page-accounts')">
+                <div class="tile-icon">🏢</div>
+                <div class="tile-label">Accounts</div>
+                <div class="tile-desc">Vendors &amp; Customers</div>
+            </div>
+            <div class="tile" onclick="showPage('page-opportunities')">
+                <div class="tile-icon">💼</div>
+                <div class="tile-label">Opportunities</div>
+                <div class="tile-desc">Deals &amp; Pipelines</div>
+            </div>
+            <div class="tile" onclick="showPage('page-contacts')">
+                <div class="tile-icon">👤</div>
+                <div class="tile-label">Contacts</div>
+                <div class="tile-desc">People &amp; Roles</div>
+            </div>
+            <div class="tile" onclick="showPage('page-leads')">
+                <div class="tile-icon">🎯</div>
+                <div class="tile-label">Leads</div>
+                <div class="tile-desc">Prospects &amp; Inbound</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- ACCOUNTS LIST                                          -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-accounts" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-launchpad')">&larr;</button>
+        <span style="font-size:15px; font-weight:600;">Accounts</span>
+    </div>
+    <div class="page-content">
+        <div class="page-header">Accounts</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Account Name</th>
+                    <th>Type</th>
+                    <th>Industry</th>
+                    <th>Billing City</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="accountsBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- ACCOUNT DETAIL                                         -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-account-detail" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-accounts')">&larr;</button>
+        <span id="accountDetailTitle" style="font-size:15px; font-weight:600;">Account Detail</span>
+    </div>
+    <div class="page-content">
+        <div class="card">
+            <div class="card-title">Account Information</div>
+            <div class="form-grid" id="accountDetailFields"></div>
+            <div style="margin-top:16px;">
+                <button class="btn btn-primary" id="btnEditAccount" onclick="toggleAccountEdit()">Edit</button>
+                <button class="btn btn-success" id="btnSaveAccount" onclick="saveAccount()" style="display:none;">Save</button>
+                <button class="btn btn-secondary" id="btnCancelAccount" onclick="cancelAccountEdit()" style="display:none;">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- OPPORTUNITIES LIST                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-opportunities" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-launchpad')">&larr;</button>
+        <span style="font-size:15px; font-weight:600;">Opportunities</span>
+    </div>
+    <div class="page-content">
+        <div class="page-header">Opportunities</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Opportunity Name</th>
+                    <th>Account</th>
+                    <th>Amount</th>
+                    <th>Stage</th>
+                    <th>Close Date</th>
+                </tr>
+            </thead>
+            <tbody id="opportunitiesBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- OPPORTUNITY DETAIL                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-opportunity-detail" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-opportunities')">&larr;</button>
+        <span id="oppDetailTitle" style="font-size:15px; font-weight:600;">Opportunity Detail</span>
+    </div>
+    <div class="page-content">
+        <div class="card">
+            <div class="card-title">Opportunity Information</div>
+            <div class="form-grid" id="oppDetailFields"></div>
+            <div style="margin-top:16px;">
+                <button class="btn btn-primary" id="btnEditOpp" onclick="toggleOppEdit()">Edit</button>
+                <button class="btn btn-success" id="btnSaveOpp" onclick="saveOpp()" style="display:none;">Save</button>
+                <button class="btn btn-secondary" id="btnCancelOpp" onclick="cancelOppEdit()" style="display:none;">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- CONTACTS LIST                                          -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-contacts" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-launchpad')">&larr;</button>
+        <span style="font-size:15px; font-weight:600;">Contacts</span>
+    </div>
+    <div class="page-content">
+        <div class="page-header">Contacts</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Account</th>
+                    <th>Title</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                </tr>
+            </thead>
+            <tbody id="contactsBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- LEADS LIST                                             -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="page-leads" class="page">
+    <div class="shell-bar" style="position:relative;">
+        <button class="shell-bar-back" onclick="showPage('page-launchpad')">&larr;</button>
+        <span style="font-size:15px; font-weight:600;">Leads</span>
+    </div>
+    <div class="page-content">
+        <div class="page-header">Leads</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Company</th>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Lead Source</th>
+                </tr>
+            </thead>
+            <tbody id="leadsBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    var API_BASE = 'http://localhost:8000/sf-db';
+
+    // ── Data ──
+    var accounts     = {};
+    var opportunities = {};
+    var contacts     = [];
+    var leads        = [];
+
+    var currentAccountId = null;
+    var currentOppId     = null;
+    var isEditing        = false;
+
+    // ── Load all data from backend ──
+    async function loadData() {
+        try {
+            var [accRows, oppRows, conRows, leadRows] = await Promise.all([
+                fetch(API_BASE + '/accounts').then(r => r.json()),
+                fetch(API_BASE + '/opportunities').then(r => r.json()),
+                fetch(API_BASE + '/contacts').then(r => r.json()),
+                fetch(API_BASE + '/leads').then(r => r.json()),
+            ]);
+
+            accounts = {};
+            for (var a of accRows) { accounts[a.id] = a; }
+
+            opportunities = {};
+            for (var o of oppRows) { opportunities[o.id] = o; }
+
+            contacts = conRows;
+            leads    = leadRows;
+
+            renderAccounts();
+            renderOpportunities();
+            renderContacts();
+            renderLeads();
+
+        } catch (err) {
+            console.error('Failed to load data:', err);
+            showMessage('Failed to load data. Is the server running on port 8000?', 'error');
+        }
+    }
+
+    // ── Render Accounts ──
+    function renderAccounts() {
+        var tbody = document.getElementById('accountsBody');
+        var html  = '';
+        for (var id of Object.keys(accounts).sort()) {
+            var a = accounts[id];
+            var statusClass = a.status === 'Active' ? 'status-active' : 'status-inactive';
+            html += '<tr onclick="showAccountDetail(\'' + escapeHtml(a.id) + '\')">';
+            html += '<td>' + escapeHtml(a.name) + '</td>';
+            html += '<td>' + escapeHtml(a.type || '') + '</td>';
+            html += '<td>' + escapeHtml(a.industry || '') + '</td>';
+            html += '<td>' + escapeHtml(a.billing_city || '') + '</td>';
+            html += '<td><span class="status-badge ' + statusClass + '">' + escapeHtml(a.status || '') + '</span></td>';
+            html += '</tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    // ── Render Opportunities ──
+    function renderOpportunities() {
+        var tbody = document.getElementById('opportunitiesBody');
+        var html  = '';
+        for (var id of Object.keys(opportunities).sort()) {
+            var o = opportunities[id];
+            var stage = (o.stage || '').toLowerCase().replace(' ', '-');
+            var stageClass = stage === 'closed-won' ? 'status-won'
+                           : stage === 'prospecting' ? 'status-open'
+                           : 'status-working';
+            var amount = o.amount ? (o.currency === 'EUR' ? '€' : '$') + Number(o.amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) : '';
+            html += '<tr onclick="showOppDetail(\'' + escapeHtml(o.id) + '\')">';
+            html += '<td>' + escapeHtml(o.name) + '</td>';
+            html += '<td>' + escapeHtml(o.account_name || '') + '</td>';
+            html += '<td>' + amount + '</td>';
+            html += '<td><span class="status-badge ' + stageClass + '">' + escapeHtml(o.stage || '') + '</span></td>';
+            html += '<td>' + escapeHtml(o.close_date || '') + '</td>';
+            html += '</tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    // ── Render Contacts ──
+    function renderContacts() {
+        var tbody = document.getElementById('contactsBody');
+        var html  = '';
+        for (var c of contacts) {
+            html += '<tr>';
+            html += '<td>' + escapeHtml((c.first_name || '') + ' ' + (c.last_name || '')) + '</td>';
+            html += '<td>' + escapeHtml(c.account_name || '') + '</td>';
+            html += '<td>' + escapeHtml(c.title || '') + '</td>';
+            html += '<td>' + escapeHtml(c.email || '') + '</td>';
+            html += '<td>' + escapeHtml(c.phone || '') + '</td>';
+            html += '</tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    // ── Render Leads ──
+    function renderLeads() {
+        var tbody = document.getElementById('leadsBody');
+        var html  = '';
+        for (var l of leads) {
+            var statusClass = l.status === 'New' ? 'status-new' : 'status-working';
+            html += '<tr>';
+            html += '<td>' + escapeHtml((l.first_name || '') + ' ' + (l.last_name || '')) + '</td>';
+            html += '<td>' + escapeHtml(l.company || '') + '</td>';
+            html += '<td>' + escapeHtml(l.title || '') + '</td>';
+            html += '<td><span class="status-badge ' + statusClass + '">' + escapeHtml(l.status || '') + '</span></td>';
+            html += '<td>' + escapeHtml(l.lead_source || '') + '</td>';
+            html += '</tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    // ── Navigation ──
+    function showPage(pageId) {
+        var pages = document.querySelectorAll('.page');
+        for (var p of pages) { p.classList.remove('active'); }
+        document.getElementById(pageId).classList.add('active');
+        if (['page-accounts','page-opportunities','page-contacts','page-leads'].includes(pageId)) {
+            loadData();
+        }
+    }
+
+    // ── Login ──
+    function handleSSO() {
+        var btn     = document.getElementById('btnSSO');
+        var loading = document.getElementById('loginLoading');
+        btn.disabled    = true;
+        btn.textContent = 'Redirecting...';
+        loading.style.display = 'block';
+        setTimeout(function() {
+            showPage('page-launchpad');
+            btn.disabled    = false;
+            btn.textContent = 'Sign in with SSO';
+            loading.style.display = 'none';
+        }, 1500);
+    }
+
+    // ── Account Detail ──
+    function showAccountDetail(accountId) {
+        currentAccountId = accountId;
+        var a = accounts[accountId];
+        document.getElementById('accountDetailTitle').textContent = a.name;
+        renderAccountFields(a, false);
+        document.getElementById('btnEditAccount').style.display   = '';
+        document.getElementById('btnSaveAccount').style.display   = 'none';
+        document.getElementById('btnCancelAccount').style.display = 'none';
+        showPage('page-account-detail');
+    }
+
+    function renderAccountFields(a, editable) {
+        var fields = [
+            { label: 'Account ID',       key: 'id',              readonly: true },
+            { label: 'Name',             key: 'name' },
+            { label: 'Type',             key: 'type' },
+            { label: 'Industry',         key: 'industry' },
+            { label: 'Annual Revenue',   key: 'annual_revenue' },
+            { label: 'Billing City',     key: 'billing_city' },
+            { label: 'Billing Country',  key: 'billing_country' },
+            { label: 'Phone',            key: 'phone' },
+            { label: 'Website',          key: 'website' },
+            { label: 'Status',           key: 'status' },
+        ];
+        var html = '';
+        for (var f of fields) {
+            var val = a[f.key] !== undefined ? a[f.key] : '';
+            html += '<div class="form-group">';
+            html += '<div class="form-label">' + f.label + '</div>';
+            if (editable && !f.readonly) {
+                html += '<input class="form-input" id="field-' + f.key + '" value="' + escapeHtml(String(val)) + '" />';
+            } else {
+                html += '<div class="form-value">' + escapeHtml(String(val)) + '</div>';
+            }
+            html += '</div>';
+        }
+        document.getElementById('accountDetailFields').innerHTML = html;
+    }
+
+    function toggleAccountEdit() {
+        isEditing = true;
+        renderAccountFields(accounts[currentAccountId], true);
+        document.getElementById('btnEditAccount').style.display   = 'none';
+        document.getElementById('btnSaveAccount').style.display   = '';
+        document.getElementById('btnCancelAccount').style.display = '';
+    }
+
+    function cancelAccountEdit() {
+        isEditing = false;
+        renderAccountFields(accounts[currentAccountId], false);
+        document.getElementById('btnEditAccount').style.display   = '';
+        document.getElementById('btnSaveAccount').style.display   = 'none';
+        document.getElementById('btnCancelAccount').style.display = 'none';
+    }
+
+    function saveAccount() {
+        var a = accounts[currentAccountId];
+        var editableKeys = ['name','type','industry','annual_revenue','billing_city','billing_country','phone','website','status'];
+        for (var k of editableKeys) {
+            var input = document.getElementById('field-' + k);
+            if (input) a[k] = input.value;
+        }
+        isEditing = false;
+        renderAccountFields(a, false);
+        document.getElementById('accountDetailTitle').textContent = a.name;
+        document.getElementById('btnEditAccount').style.display   = '';
+        document.getElementById('btnSaveAccount').style.display   = 'none';
+        document.getElementById('btnCancelAccount').style.display = 'none';
+        showMessage('Account ' + a.name + ' saved successfully.', 'success');
+    }
+
+    // ── Opportunity Detail ──
+    function showOppDetail(oppId) {
+        currentOppId = oppId;
+        var o = opportunities[oppId];
+        document.getElementById('oppDetailTitle').textContent = o.name;
+        renderOppFields(o, false);
+        document.getElementById('btnEditOpp').style.display   = '';
+        document.getElementById('btnSaveOpp').style.display   = 'none';
+        document.getElementById('btnCancelOpp').style.display = 'none';
+        showPage('page-opportunity-detail');
+    }
+
+    function renderOppFields(o, editable) {
+        var fields = [
+            { label: 'Opportunity ID', key: 'id',           readonly: true },
+            { label: 'Name',           key: 'name' },
+            { label: 'Account',        key: 'account_name', readonly: true },
+            { label: 'Amount',         key: 'amount' },
+            { label: 'Stage',          key: 'stage' },
+            { label: 'Close Date',     key: 'close_date' },
+            { label: 'Currency',       key: 'currency' },
+            { label: 'Probability %',  key: 'probability' },
+        ];
+        var html = '';
+        for (var f of fields) {
+            var val = o[f.key] !== undefined ? o[f.key] : '';
+            html += '<div class="form-group">';
+            html += '<div class="form-label">' + f.label + '</div>';
+            if (editable && !f.readonly) {
+                html += '<input class="form-input" id="opp-field-' + f.key + '" value="' + escapeHtml(String(val)) + '" />';
+            } else {
+                html += '<div class="form-value">' + escapeHtml(String(val)) + '</div>';
+            }
+            html += '</div>';
+        }
+        document.getElementById('oppDetailFields').innerHTML = html;
+    }
+
+    function toggleOppEdit() {
+        isEditing = true;
+        renderOppFields(opportunities[currentOppId], true);
+        document.getElementById('btnEditOpp').style.display   = 'none';
+        document.getElementById('btnSaveOpp').style.display   = '';
+        document.getElementById('btnCancelOpp').style.display = '';
+    }
+
+    function cancelOppEdit() {
+        isEditing = false;
+        renderOppFields(opportunities[currentOppId], false);
+        document.getElementById('btnEditOpp').style.display   = '';
+        document.getElementById('btnSaveOpp').style.display   = 'none';
+        document.getElementById('btnCancelOpp').style.display = 'none';
+    }
+
+    function saveOpp() {
+        var o = opportunities[currentOppId];
+        var editableKeys = ['name','amount','stage','close_date','currency','probability'];
+        for (var k of editableKeys) {
+            var input = document.getElementById('opp-field-' + k);
+            if (input) o[k] = input.value;
+        }
+        isEditing = false;
+        renderOppFields(o, false);
+        document.getElementById('oppDetailTitle').textContent = o.name;
+        document.getElementById('btnEditOpp').style.display   = '';
+        document.getElementById('btnSaveOpp').style.display   = 'none';
+        document.getElementById('btnCancelOpp').style.display = 'none';
+        showMessage('Opportunity ' + o.name + ' saved successfully.', 'success');
+    }
+
+    // ── Message Bar ──
+    function showMessage(text, type) {
+        var bar = document.getElementById('messageBar');
+        bar.textContent  = text;
+        bar.className    = 'message-bar ' + type;
+        bar.style.display = 'block';
+        setTimeout(function() { bar.style.display = 'none'; }, 4000);
+    }
+
+    // ── Utility ──
+    function escapeHtml(str) {
+        if (str === undefined || str === null) return '';
+        return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── Init ──
+    loadData();
+</script>
+</body>
+</html>

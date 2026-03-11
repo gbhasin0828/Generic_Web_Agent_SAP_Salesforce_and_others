@@ -1,0 +1,21 @@
+Summary — Correct Commands
+
+Terminal 1 — HTML Server:
+bashcd C:\Users\Work\Desktop\Demos\SAP_Agent_w_PDF_Extraction\frontend
+python -m http.server 5500
+
+
+Terminal 2 — FastAPI Backend:
+bashcd C:\Users\Work\Desktop\Demos\SAP_Agent_w_PDF_Extraction\backend
+uvicorn main:app --reload --port 8000
+
+
+HTML Files
+http://localhost:5500/fake_sap.html
+http://localhost:5500/fake_salesforce.html
+http://localhost:5500/sap_agent_local.html
+
+
+Data Endpoints
+http://localhost:8000/db/vendor_master
+http://localhost:8000/sf-db/accounts

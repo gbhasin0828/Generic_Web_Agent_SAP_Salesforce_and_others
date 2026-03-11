@@ -6,14 +6,12 @@ Async generator for the SAP Fiori browser automation + DB agentic loop.
 import asyncio
 import json
 import os
-import re
-
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
 from tools.browser_tools import BROWSER_TOOLS, execute_browser_tool
 from tools.db_tools import DB_TOOLS, execute_db_tool
-from prompts.browser_prompt import SYSTEM_PROMPT, DB_SYSTEM_PROMPT_ADDON
+from prompts.browser_prompt import build_browser_prompt
 
 load_dotenv()
 
@@ -25,11 +23,6 @@ _BROWSER_TOOL_NAMES = {t["name"] for t in BROWSER_TOOLS}
 def _sse(data: dict) -> str:
     return f"data: {json.dumps(data)}\n\n"
 
-
-def _extract_eq_id(text: str) -> str | None:
-    """Return the first EQ-##### token found in text, or None."""
-    m = re.search(r'\bEQ-\d+\b', text or "")
-    return m.group(0) if m else None
 
 
 async def _execute_tool(tool_name: str, tool_input: dict) -> dict:
@@ -60,7 +53,7 @@ async def run_browser_agent(message: str):
         response = _client.messages.create(
             model="claude-sonnet-4-6",
             max_tokens=4096,
-            system=SYSTEM_PROMPT + "\n\n" + DB_SYSTEM_PROMPT_ADDON,
+            system=build_browser_prompt(),
             tools=BROWSER_TOOLS + DB_TOOLS,
             messages=messages,
         )
@@ -86,73 +79,76 @@ async def run_browser_agent(message: str):
                 })
                 await asyncio.sleep(0)
 
-                try:
-                    result = await _execute_tool(block.name, block.input)
-                except Exception as e:
-                    print(f"[ERROR] _execute_tool({block.name}) raised: {e}")
-                    result = {"success": False, "message": str(e), "screenshot": "", "data": {}}
-
-                screenshot = result.get("screenshot", "")
-                print(f"[SCREENSHOT] {block.name} returned screenshot length: {len(screenshot)}")
-
-                # Stream screenshot BEFORE tool_result
-                if screenshot:
-                    yield _sse({
-                        "type": "screenshot",
-                        "content": f"Screen after {block.name}",
-                        "screenshot": screenshot,
-                    })
-                    await asyncio.sleep(0)
-
-                # Stream descriptive tool result
-                if block.name in ("click_element", "get_page_state"):
-                    vision_text = (
-                        result.get("data", {}).get("vision_after")
-                        or result.get("data", {}).get("state")
-                        or result.get("message", "")
-                    )
-                    yield _sse({"type": "tool_result", "content": vision_text})
-                else:
-                    yield _sse({"type": "tool_result", "content": result.get("message", "")})
-                await asyncio.sleep(0)
-
-                # Check if this is a posting action that needs HITL approval
-                if block.name == "click_element" and "post" in block.input.get(
-                    "element_description", ""
-                ).lower():
-                    data = result.get("data", {})
-                    eq_id_hint = (
-                        _extract_eq_id(data.get("vision_after", ""))
-                        or _extract_eq_id(data.get("state", ""))
-                        or _extract_eq_id(data.get("extracted", ""))
-                        or _extract_eq_id(result.get("message", ""))
-                    )
-                    yield _sse({
-                        "type": "sap_approval",
-                        "content": "Document ready to post",
-                        "summary": data,
-                        "equipment_id": eq_id_hint,
-                    })
-                    await asyncio.sleep(0)
-                    pending_approval = True
-
-                elif block.name == "update_equipment_db":
-                    eq_id = block.input.get("eq_id", "")
+                # ── HITL gates: intercept BEFORE executing ──
+                if block.name == "execute_db_write":
+                    table = block.input.get("table", "")
+                    record_id = block.input.get("record_id", "")
                     updates = block.input.get("updates", {})
-                    fields_changed = list(updates.keys())
-                    summary = f"Proposed update to {eq_id}: " + ", ".join(
+                    summary = f"Proposed update to {record_id} in {table}: " + ", ".join(
                         f"{k} = {v}" for k, v in updates.items()
                     )
                     yield _sse({
                         "type": "sap_update_approval",
                         "content": summary,
-                        "equipment_id": eq_id,
+                        "table": table,
+                        "record_id": record_id,
                         "updates": updates,
-                        "changed_fields": fields_changed,
+                        "changed_fields": list(updates.keys()),
                         "summary": summary,
                     })
                     await asyncio.sleep(0)
                     pending_update_approval = True
+
+                    # Feed Claude a synthetic tool result so message history stays valid
+                    result = {
+                        "success": True,
+                        "message": "Update paused — awaiting human approval.",
+                        "data": {},
+                    }
+
+                else:
+                    # ── Execute all other tools normally ──
+                    try:
+                        result = await _execute_tool(block.name, block.input)
+                    except Exception as e:
+                        print(f"[ERROR] _execute_tool({block.name}) raised: {e}")
+                        result = {"success": False, "message": str(e), "screenshot": "", "data": {}}
+
+                    screenshot = result.get("screenshot", "")
+                    print(f"[SCREENSHOT] {block.name} returned screenshot length: {len(screenshot)}")
+
+                    # Stream screenshot BEFORE tool_result
+                    if screenshot:
+                        yield _sse({
+                            "type": "screenshot",
+                            "content": f"Screen after {block.name}",
+                            "screenshot": screenshot,
+                        })
+                        await asyncio.sleep(0)
+
+                    # Stream descriptive tool result
+                    if block.name in ("click_element", "get_page_state"):
+                        vision_text = (
+                            result.get("data", {}).get("vision_after")
+                            or result.get("data", {}).get("state")
+                            or result.get("message", "")
+                        )
+                        yield _sse({"type": "tool_result", "content": vision_text})
+                    else:
+                        yield _sse({"type": "tool_result", "content": result.get("message", "")})
+                    await asyncio.sleep(0)
+
+                    # Check if this is an irreversible browser action
+                    if block.name == "click_element" and block.input.get(
+                        "is_irreversible", False
+                    ):
+                        yield _sse({
+                            "type": "sap_approval",
+                            "content": "Document ready to post",
+                            "summary": result.get("data", {}),
+                        })
+                        await asyncio.sleep(0)
+                        pending_approval = True
 
                 # Build tool result for message history
                 tool_results.append({

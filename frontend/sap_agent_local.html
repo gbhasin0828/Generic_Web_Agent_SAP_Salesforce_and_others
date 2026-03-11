@@ -1,986 +1,999 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eli Lilly Intelligent SAP Agent</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --lilly-red: #CC0000;
-      --sap-blue: #0070F2;
-      --bg-primary: #0f1117;
-      --bg-nav: #1a1d2e;
-      --bg-panel: #13151f;
-      --bg-panel-header: #1a1d2e;
-      --bg-tool: #2a2000;
-      --bg-tool-result: #0a1f0a;
-      --bg-error: #1f0a0a;
-      --bg-screen: #0a0a0f;
-      --border: #2a2d3e;
-      --text-primary: #e8eaf0;
-      --text-secondary: #8892a4;
-      --text-muted: #555d6e;
-    }
-
-    html, body {
-      height: 100%;
-      font-family: Arial, sans-serif;
-      background: var(--bg-primary);
-      color: var(--text-primary);
-      overflow: hidden;
-    }
-
-    /* ── TOP NAV ─────────────────────────────────────────────── */
-    .nav-bar {
-      height: 56px;
-      background: var(--bg-nav);
-      border-bottom: 1px solid var(--lilly-red);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 20px;
-      flex-shrink: 0;
-      z-index: 100;
-    }
-
-    .nav-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .nav-icon {
-      font-size: 22px;
-      line-height: 1;
-    }
-
-    .nav-titles {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .nav-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
-      letter-spacing: 0.02em;
-    }
-
-    .nav-subtitle {
-      font-size: 11px;
-      color: var(--text-secondary);
-      letter-spacing: 0.03em;
-    }
-
-    .nav-tabs {
-      display: flex;
-      gap: 4px;
-    }
-
-    .nav-tab {
-      padding: 6px 16px;
-      border-radius: 4px;
-      font-size: 13px;
-      font-weight: 500;
-      text-decoration: none;
-      color: var(--text-secondary);
-      transition: background 0.15s, color 0.15s;
-    }
-
-    .nav-tab:hover {
-      background: rgba(255,255,255,0.06);
-      color: var(--text-primary);
-    }
-
-    .nav-tab.active {
-      background: rgba(204, 0, 0, 0.15);
-      color: var(--lilly-red);
-      border: 1px solid rgba(204, 0, 0, 0.3);
-    }
-
-    /* ── PAGE STRUCTURE ───────────────────────────────────────── */
-    .page-body {
-      display: flex;
-      flex-direction: column;
-      height: calc(100vh - 56px);
-    }
-
-    .split-panels {
-      display: flex;
-      flex: 1;
-      overflow: hidden;
-      gap: 0;
-    }
-
-    /* ── LEFT PANEL ───────────────────────────────────────────── */
-    .panel-left {
-      width: 40%;
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid var(--border);
-      background: var(--bg-panel);
-    }
-
-    .panel-header {
-      padding: 12px 16px;
-      background: var(--bg-panel-header);
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-secondary);
-      flex-shrink: 0;
-    }
-
-    .chat-messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      scroll-behavior: smooth;
-    }
-
-    .chat-messages::-webkit-scrollbar { width: 4px; }
-    .chat-messages::-webkit-scrollbar-track { background: transparent; }
-    .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
-    /* Message bubbles */
-    .msg {
-      max-width: 100%;
-      border-radius: 6px;
-      font-size: 13px;
-      line-height: 1.5;
-      animation: fadeSlideIn 0.2s ease;
-    }
-
-    @keyframes fadeSlideIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    .msg-user {
-      align-self: flex-end;
-      background: var(--lilly-red);
-      color: #fff;
-      padding: 8px 12px;
-      border-radius: 12px 12px 2px 12px;
-      max-width: 85%;
-      font-size: 13px;
-    }
-
-    .msg-thinking {
-      color: var(--text-muted);
-      font-style: italic;
-      padding: 4px 8px;
-      font-size: 12px;
-    }
-
-    .msg-tool {
-      background: var(--bg-tool);
-      border: 1px solid #5a3d00;
-      padding: 8px 10px;
-      border-radius: 4px;
-    }
-
-    .msg-tool .tool-header {
-      color: #f0a830;
-      font-weight: 700;
-      font-size: 12px;
-      margin-bottom: 4px;
-    }
-
-    .msg-tool .tool-input {
-      color: #c8a055;
-      font-size: 11px;
-      font-family: monospace;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-
-    .msg-tool-result {
-      background: var(--bg-tool-result);
-      border: 1px solid #1a4a1a;
-      padding: 8px 10px;
-      border-radius: 4px;
-      color: #6abf6a;
-      font-size: 12px;
-    }
-
-    .msg-screenshot {
-      padding: 4px 0;
-    }
-
-    .msg-screenshot img {
-      width: 100%;
-      border-radius: 6px;
-      display: block;
-    }
-
-    .msg-screenshot .screenshot-label {
-      text-align: center;
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 4px;
-      font-style: italic;
-    }
-
-    .msg-error {
-      background: var(--bg-error);
-      border: 1px solid #5a0000;
-      padding: 8px 10px;
-      border-radius: 4px;
-      color: #f06060;
-      font-size: 12px;
-    }
-
-    .msg-final {
-      color: var(--text-primary);
-      padding: 10px 12px;
-      border-left: 3px solid var(--lilly-red);
-      background: rgba(204, 0, 0, 0.05);
-      border-radius: 0 6px 6px 0;
-      font-size: 13px;
-    }
-
-    .msg-final .markdown-body h1,
-    .msg-final .markdown-body h2,
-    .msg-final .markdown-body h3 { margin: 8px 0 4px; color: #fff; }
-    .msg-final .markdown-body p { margin: 4px 0; }
-    .msg-final .markdown-body ul,
-    .msg-final .markdown-body ol { padding-left: 20px; margin: 4px 0; }
-    .msg-final .markdown-body code {
-      background: rgba(255,255,255,0.1);
-      padding: 1px 4px;
-      border-radius: 3px;
-      font-size: 12px;
-    }
-
-    /* HITL approval card */
-    .msg-approval {
-      border: 1px solid #8a6a00;
-      background: #1a1400;
-      border-radius: 6px;
-      padding: 12px;
-    }
-
-    .msg-approval .approval-title {
-      font-weight: 700;
-      font-size: 13px;
-      color: #f0c040;
-      margin-bottom: 6px;
-    }
-
-    .msg-approval .approval-summary {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-      line-height: 1.5;
-    }
-
-    .msg-approval .approval-warning {
-      font-size: 11px;
-      color: #d08030;
-      margin-bottom: 10px;
-    }
-
-    .approval-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .btn-approve {
-      padding: 6px 16px;
-      background: #1a5a1a;
-      border: 1px solid #2a8a2a;
-      color: #6abf6a;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .btn-approve:hover { background: #226622; }
-
-    .btn-cancel {
-      padding: 6px 16px;
-      background: #3a1010;
-      border: 1px solid #6a2020;
-      color: #f06060;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .btn-cancel:hover { background: #4a1515; }
-
-    /* ── RIGHT PANEL ──────────────────────────────────────────── */
-    .panel-right {
-      width: 60%;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg-panel);
-    }
-
-    .screen-viewport {
-      flex: 1;
-      background: var(--bg-screen);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .screen-placeholder {
-      text-align: center;
-      color: var(--text-muted);
-    }
-
-    .screen-placeholder .screen-icon {
-      font-size: 48px;
-      margin-bottom: 14px;
-      opacity: 0.4;
-    }
-
-    .screen-placeholder p {
-      font-size: 14px;
-      font-style: italic;
-      line-height: 1.6;
-    }
-
-    .screen-image {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transition: opacity 0.35s ease;
-    }
-
-    .screen-image.visible { opacity: 1; }
-
-    .screen-image img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    .status-bar {
-      flex-shrink: 0;
-      background: var(--bg-panel-header);
-      border-top: 1px solid var(--border);
-      padding: 8px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-    }
-
-    .status-step {
-      color: var(--text-secondary);
-      font-style: italic;
-    }
-
-    .status-action {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--text-muted);
-    }
-
-    .status-action.success { color: #6abf6a; }
-    .status-action.failed  { color: #f06060; }
-
-    .status-time {
-      color: var(--text-muted);
-      font-size: 10px;
-    }
-
-    /* ── BOTTOM INPUT BAR ─────────────────────────────────────── */
-    .input-bar {
-      flex-shrink: 0;
-      background: var(--bg-nav);
-      border-top: 1px solid var(--lilly-red);
-      padding: 10px 16px 6px;
-    }
-
-    .input-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .input-field {
-      flex: 1;
-      background: #0f1117;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 9px 14px;
-      color: var(--text-primary);
-      font-size: 13px;
-      font-family: Arial, sans-serif;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-
-    .input-field:focus {
-      border-color: rgba(204, 0, 0, 0.5);
-    }
-
-    .input-field::placeholder {
-      color: var(--text-muted);
-    }
-
-    .input-field:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .send-btn {
-      padding: 9px 18px;
-      background: var(--lilly-red);
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.15s;
-      white-space: nowrap;
-    }
-
-    .send-btn:hover:not(:disabled) { background: #aa0000; }
-
-    .send-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .input-footer {
-      text-align: center;
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-top: 5px;
-      letter-spacing: 0.02em;
-    }
-
-    /* ── MODE TOGGLE ──────────────────────────────────────────── */
-    .mode-toggle {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-
-    .mode-btn {
-      padding: 5px 14px;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      transition: background 0.15s, color 0.15s, border-color 0.15s;
-    }
-
-    .mode-btn:hover {
-      color: var(--text-secondary);
-      border-color: var(--text-muted);
-    }
-
-    .mode-btn.active-browser {
-      background: rgba(204, 0, 0, 0.15);
-      border-color: rgba(204, 0, 0, 0.5);
-      color: var(--lilly-red);
-    }
-
-    .mode-btn.active-api {
-      background: rgba(0, 112, 242, 0.15);
-      border-color: rgba(0, 112, 242, 0.5);
-      color: var(--sap-blue);
-    }
-
-    /* ── API MODE LAYOUT ──────────────────────────────────────── */
-    .split-panels.api-mode .panel-right {
-      display: none;
-    }
-
-    .split-panels.api-mode .panel-left {
-      width: 100%;
-      border-right: none;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enterprise AI Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+/* ── Reset & Base ──────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --shell:       #354A5F;
+  --bg:          #f5f6f7;
+  --panel:       #ffffff;
+  --accent:      #0070F2;
+  --accent-light:#e8f0fe;
+  --lilly-red:   #CC0000;
+  --amber:       #E78C07;
+  --amber-bg:    #FFF3CD;
+  --green:       #2B7D2B;
+  --green-bg:    #D4EDDA;
+  --error:       #BB0000;
+  --error-bg:    #F8D7DA;
+  --border:      #e0e0e0;
+  --text:        #333333;
+  --text-light:  #666666;
+  --radius:      8px;
+  --shadow:      0 1px 3px rgba(0,0,0,0.08);
+  --shadow-md:   0 2px 8px rgba(0,0,0,0.12);
+}
+
+html, body {
+  height: 100%; width: 100%;
+  font-family: "72", Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* ── Shell Bar ─────────────────────────────────────────────────────────────── */
+.shell-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 48px; padding: 0 20px;
+  background: var(--shell); color: #fff;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  z-index: 100; position: relative;
+}
+.shell-bar-left { display: flex; align-items: center; gap: 12px; }
+.shell-logo {
+  font-size: 20px; font-weight: 700; letter-spacing: -0.5px;
+}
+.shell-title { font-size: 15px; font-weight: 400; opacity: 0.9; }
+.shell-bar-right { display: flex; align-items: center; gap: 6px; }
+
+.system-btn {
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; padding: 6px 16px; border-radius: 6px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 700;
+  transition: all 0.2s ease;
+}
+.system-btn:hover { background: rgba(255,255,255,0.2); }
+.system-btn.active-sap { background: var(--lilly-red); border-color: var(--lilly-red); }
+.system-btn.active-sf  { background: #0176D3; border-color: #0176D3; }
+
+.shell-divider {
+  width: 1px; height: 24px; background: rgba(255,255,255,0.2); margin: 0 4px;
+}
+
+.mode-btn {
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  transition: all 0.2s ease;
+}
+.mode-btn:hover { background: rgba(255,255,255,0.2); }
+.mode-btn.active { background: var(--accent); border-color: var(--accent); }
+.mode-btn.active-pdf { background: var(--green); border-color: var(--green); }
+
+/* ── Main Layout ───────────────────────────────────────────────────────────── */
+.main-container {
+  display: flex; height: calc(100vh - 48px - 64px);
+  overflow: hidden;
+}
+
+/* ── Left Panel: Chat ──────────────────────────────────────────────────────── */
+.chat-panel {
+  width: 40%; min-width: 360px;
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  transition: width 0.3s ease;
+}
+.chat-panel.full-width {
+  width: 100%; border-right: none;
+}
+
+.chat-header {
+  padding: 12px 20px;
+  font-size: 14px; font-weight: 600; color: var(--text-light);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-header-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); display: inline-block;
+}
+
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 12px;
+  scroll-behavior: smooth;
+}
+
+/* Scrollbar */
+.chat-messages::-webkit-scrollbar { width: 6px; }
+.chat-messages::-webkit-scrollbar-track { background: transparent; }
+.chat-messages::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+/* ── Right Panel: Screenshot ───────────────────────────────────────────────── */
+.screen-panel {
+  flex: 1; display: flex; flex-direction: column;
+  background: var(--bg);
+  transition: all 0.3s ease;
+}
+.screen-panel.hidden { display: none; }
+
+.screen-view {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 16px; overflow: hidden; position: relative;
+}
+.screen-view img {
+  max-width: 100%; max-height: 100%;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  transition: opacity 0.4s ease;
+}
+.screen-placeholder {
+  text-align: center; color: #aaa; font-size: 14px;
+}
+.screen-placeholder svg { margin-bottom: 12px; opacity: 0.3; }
+.screen-status {
+  padding: 8px 16px; font-size: 12px; color: var(--text-light);
+  border-top: 1px solid var(--border); background: var(--panel);
+  text-align: center;
+}
+
+/* ── Input Bar ─────────────────────────────────────────────────────────────── */
+.input-bar {
+  height: 64px; display: flex; align-items: center; gap: 10px;
+  padding: 0 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -1px 4px rgba(0,0,0,0.04);
+}
+.input-text {
+  flex: 1; height: 42px; padding: 0 16px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font-family: inherit; font-size: 14px; color: var(--text);
+  outline: none; transition: border-color 0.2s;
+}
+.input-text:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,112,242,0.15); }
+.input-text:disabled { background: #f0f0f0; cursor: not-allowed; }
+
+/* File upload area */
+.file-upload-area {
+  flex: 1; height: 42px; display: none; align-items: center; justify-content: center;
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  cursor: pointer; color: var(--text-light); font-size: 13px;
+  transition: all 0.2s;
+  position: relative; overflow: hidden;
+}
+.file-upload-area:hover { border-color: var(--green); color: var(--green); }
+.file-upload-area.has-file { border-color: var(--green); color: var(--green); border-style: solid; }
+.file-upload-area input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+
+.send-btn {
+  height: 42px; padding: 0 24px;
+  background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 6px;
+}
+.send-btn:hover { background: #005BC5; }
+.send-btn:disabled { background: #ccc; cursor: not-allowed; }
+.send-btn.pdf-send { background: var(--green); }
+.send-btn.pdf-send:hover { background: #1e6b1e; }
+
+/* ── Message Bubbles ───────────────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.msg {
+  animation: fadeInUp 0.3s ease forwards;
+  max-width: 100%;
+}
+
+/* User */
+.msg-user {
+  align-self: flex-end;
+  background: var(--accent); color: #fff;
+  padding: 10px 16px; border-radius: 16px 16px 4px 16px;
+  font-size: 14px; max-width: 80%; word-wrap: break-word;
+}
+
+/* Thinking */
+.msg-thinking {
+  font-size: 12px; color: #999; font-style: italic;
+  padding: 4px 0;
+}
+
+/* Tool call */
+.msg-tool-call {
+  background: var(--amber-bg); border-left: 4px solid var(--amber);
+  border-radius: var(--radius); padding: 12px 16px;
+  font-size: 13px;
+}
+.msg-tool-call .tool-label {
+  font-weight: 600; color: var(--amber); margin-bottom: 6px;
+  display: flex; align-items: center; gap: 6px;
+}
+.msg-tool-call .tool-input {
+  font-family: "Cascadia Code", "Fira Code", monospace; font-size: 12px;
+  color: #555; white-space: pre-wrap; word-break: break-all;
+  max-height: 120px; overflow-y: auto;
+}
+
+/* Tool result */
+.msg-tool-result {
+  background: var(--green-bg); border-left: 4px solid var(--green);
+  border-radius: var(--radius); padding: 12px 16px;
+  font-size: 13px; color: #333;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 200px; overflow-y: auto;
+}
+
+/* Error */
+.msg-error {
+  background: var(--error-bg); border-left: 4px solid var(--error);
+  border-radius: var(--radius); padding: 12px 16px;
+  font-size: 13px; color: var(--error);
+}
+
+/* Final answer */
+.msg-final {
+  background: var(--panel); border-left: 4px solid var(--accent);
+  border-radius: var(--radius); padding: 16px 20px;
+  box-shadow: var(--shadow-md); font-size: 14px; line-height: 1.6;
+}
+.msg-final h1, .msg-final h2, .msg-final h3 { margin: 8px 0 4px; }
+.msg-final p { margin: 4px 0; }
+.msg-final ul, .msg-final ol { padding-left: 20px; margin: 4px 0; }
+.msg-final code {
+  background: #f0f0f0; padding: 1px 5px; border-radius: 3px;
+  font-family: "Cascadia Code", "Fira Code", monospace; font-size: 13px;
+}
+.msg-final pre {
+  background: #f5f5f5; padding: 12px; border-radius: 6px;
+  overflow-x: auto; margin: 8px 0;
+}
+.msg-final pre code { background: transparent; padding: 0; }
+.msg-final table {
+  width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px;
+}
+.msg-final th, .msg-final td {
+  border: 1px solid var(--border); padding: 6px 10px; text-align: left;
+}
+.msg-final th { background: #f5f6f7; font-weight: 600; }
+
+/* Approval card */
+.msg-approval {
+  background: var(--panel); border: 2px solid var(--amber);
+  border-radius: var(--radius); padding: 16px 20px;
+  box-shadow: var(--shadow-md);
+}
+.msg-approval .approval-header {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 600; font-size: 14px; color: var(--amber); margin-bottom: 10px;
+}
+.msg-approval .approval-body {
+  font-size: 13px; line-height: 1.6; margin-bottom: 14px;
+}
+.msg-approval .approval-body table {
+  width: 100%; border-collapse: collapse; margin-top: 8px;
+}
+.msg-approval .approval-body th,
+.msg-approval .approval-body td {
+  padding: 5px 10px; border: 1px solid var(--border); text-align: left; font-size: 12px;
+}
+.msg-approval .approval-body th { background: #f9f9f9; font-weight: 600; }
+.msg-approval .approval-actions { display: flex; gap: 10px; }
+.btn-approve, .btn-cancel {
+  padding: 8px 20px; border: none; border-radius: 6px;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-approve { background: var(--green); color: #fff; }
+.btn-approve:hover { background: #1e6b1e; }
+.btn-cancel { background: var(--error); color: #fff; }
+.btn-cancel:hover { background: #990000; }
+.approval-status {
+  font-size: 13px; font-weight: 600; padding: 8px 0;
+}
+.approval-status.processing { color: var(--green); }
+.approval-status.cancelled  { color: var(--error); }
+
+/* Preview table (PDF extraction) */
+.msg-preview {
+  background: var(--panel); border-left: 4px solid var(--accent);
+  border-radius: var(--radius); padding: 16px 20px;
+  box-shadow: var(--shadow);
+}
+.msg-preview table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+.msg-preview th, .msg-preview td {
+  padding: 6px 10px; border: 1px solid var(--border); text-align: left;
+}
+.msg-preview th { background: #f5f6f7; font-weight: 600; width: 35%; }
+
+/* Success notification */
+.msg-success {
+  background: var(--green-bg); border-left: 4px solid var(--green);
+  border-radius: var(--radius); padding: 12px 16px;
+  font-size: 13px; font-weight: 600; color: var(--green);
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* ── Welcome Hero ─────────────────────────────────────────────────────────── */
+.welcome-hero {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; flex: 1; padding: 32px 24px; text-align: center;
+}
+.welcome-logo {
+  width: 64px; height: 64px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--shell) 0%, var(--accent) 100%);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px; box-shadow: var(--shadow-md);
+}
+.welcome-logo svg { color: #fff; }
+.welcome-title {
+  font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 4px;
+}
+.welcome-subtitle {
+  font-size: 13px; color: var(--text-light); max-width: 420px;
+  line-height: 1.5; margin-bottom: 24px;
+}
+.welcome-section-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text-light); margin-bottom: 10px;
+}
+.welcome-prompts {
+  display: flex; flex-direction: column; gap: 8px;
+  width: 100%; max-width: 480px;
+}
+.welcome-prompt {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 16px;
+  font-size: 13px; color: var(--text); cursor: pointer;
+  text-align: left; transition: all 0.15s ease;
+  display: flex; align-items: center; gap: 10px;
+}
+.welcome-prompt:hover {
+  border-color: var(--accent); background: var(--accent-light);
+  box-shadow: var(--shadow);
+}
+.welcome-prompt-icon {
+  width: 28px; height: 28px; min-width: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.welcome-prompt-icon.browser { background: #E8F0FE; color: var(--accent); }
+.welcome-prompt-icon.api     { background: #FFF3CD; color: var(--amber); }
+.welcome-prompt-icon.pdf     { background: var(--green-bg); color: var(--green); }
+.welcome-prompt-text { flex: 1; line-height: 1.4; }
+.welcome-note {
+  margin-top: 20px; font-size: 12px; color: #aaa;
+  max-width: 420px; line-height: 1.5;
+}
+</style>
 </head>
 <body>
 
-  <!-- TOP NAV -->
-  <nav class="nav-bar">
-    <div class="nav-brand">
-      <span class="nav-icon">🤖</span>
-      <div class="nav-titles">
-        <span class="nav-title">Eli Lilly Intelligent SAP Agent</span>
-        <span class="nav-subtitle">Eli Lilly &amp; Company | Automation Platform</span>
-      </div>
+<!-- ── Shell Bar ────────────────────────────────────────────────────────────── -->
+<div class="shell-bar">
+  <div class="shell-bar-left">
+    <div class="shell-logo">AI</div>
+    <div class="shell-title">Enterprise Agent</div>
+  </div>
+  <div class="shell-bar-right">
+    <!-- System selector -->
+    <button class="system-btn active-sap" id="btnSAP" onclick="setSystem('sap')">SAP</button>
+    <button class="system-btn" id="btnSF" onclick="setSystem('salesforce')">Salesforce</button>
+    <div class="shell-divider"></div>
+    <!-- Mode selector — changes based on system -->
+    <button class="mode-btn active" id="btnBrowser" onclick="setMode('browser')">Browser</button>
+    <button class="mode-btn" id="btnApi" onclick="setMode('api')">API</button>
+    <button class="mode-btn" id="btnPdf" onclick="setMode('pdf')">PDF</button>
+  </div>
+</div>
+
+<!-- ── Main Content ────────────────────────────────────────────────────────── -->
+<div class="main-container">
+  <!-- Chat Panel -->
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <span class="chat-header-dot"></span> AI Assistant
     </div>
-    <div class="nav-tabs">
-      <a href="index.html" class="nav-tab">Lilly IT Agent</a>
-      <a href="sap_agent.html" class="nav-tab active">SAP Agent</a>
-    </div>
-  </nav>
-
-  <!-- MAIN BODY -->
-  <div class="page-body">
-
-    <!-- SPLIT PANELS -->
-    <div class="split-panels" id="splitPanels">
-
-      <!-- LEFT: Agent Activity -->
-      <div class="panel-left">
-        <div class="panel-header" id="leftPanelHeader">Agent Activity</div>
-        <div class="chat-messages" id="chatMessages"></div>
-      </div>
-
-      <!-- RIGHT: SAP Screen View -->
-      <div class="panel-right">
-        <div class="panel-header">SAP Screen View</div>
-        <div class="screen-viewport" id="screenViewport">
-          <div class="screen-placeholder" id="screenPlaceholder">
-            <div class="screen-icon">🖥️</div>
-            <p>SAP screen will appear here<br>as the agent navigates</p>
-          </div>
-          <div class="screen-image" id="screenImage">
-            <img id="screenImg" src="" alt="SAP Screen" />
-          </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="welcome-hero" id="welcomeHero">
+        <div class="welcome-logo">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+          </svg>
         </div>
-        <div class="status-bar">
-          <span class="status-step" id="statusStep">Waiting for instructions...</span>
-          <span class="status-action" id="statusAction"></span>
-          <span class="status-time" id="statusTime"></span>
+        <div class="welcome-title">Enterprise AI Agent</div>
+        <div class="welcome-subtitle">
+          AI-powered assistant for your enterprise systems. Select a system above, then choose Browser, API, or PDF mode to get started.
+        </div>
+        <div class="welcome-section-label">Try a prompt</div>
+        <div class="welcome-prompts"></div>
+        <div class="welcome-note" style="display:none;">
+          Upload a PDF invoice using the file picker below. The agent will extract vendor, PO, line items, and amounts automatically, then ask for your approval before posting to SAP.
         </div>
       </div>
-
     </div>
-
-    <!-- INPUT BAR -->
-    <div class="input-bar">
-      <div class="mode-toggle">
-        <button class="mode-btn active-browser" id="btnBrowser" onclick="setMode('browser')">🖥️ Browser Mode</button>
-        <button class="mode-btn" id="btnApi" onclick="setMode('api')">⚡ API Mode</button>
-      </div>
-      <div class="input-row">
-        <input
-          type="text"
-          class="input-field"
-          id="userInput"
-          aria-label="sap-instruction-input"
-          placeholder="Tell the Lilly SAP agent what to do... e.g. Login to SAP and find equipment EQ-12345"
-        />
-        <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
-      </div>
-      <div class="input-footer">
-        Eli Lilly Intelligent Automation Platform &nbsp;|&nbsp; Powered by Claude AI &nbsp;|&nbsp; For Internal Use Only
-      </div>
-    </div>
-
   </div>
 
-  <script>
-    const chatMessages  = document.getElementById('chatMessages');
-    const userInput     = document.getElementById('userInput');
-    const sendBtn       = document.getElementById('sendBtn');
-    const screenPlaceholder = document.getElementById('screenPlaceholder');
-    const screenImage   = document.getElementById('screenImage');
-    const screenImg     = document.getElementById('screenImg');
-    const statusStep    = document.getElementById('statusStep');
-    const statusAction  = document.getElementById('statusAction');
-    const statusTime    = document.getElementById('statusTime');
-    const splitPanels   = document.getElementById('splitPanels');
-    const leftPanelHeader = document.getElementById('leftPanelHeader');
-    const btnBrowser    = document.getElementById('btnBrowser');
-    const btnApi        = document.getElementById('btnApi');
+  <!-- Screen Panel -->
+  <div class="screen-panel" id="screenPanel">
+    <div class="screen-view" id="screenView">
+      <div class="screen-placeholder" id="screenPlaceholder">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+        <div>SAP screen will appear here when the browser agent is active</div>
+      </div>
+      <img id="screenImg" style="display:none;" alt="SAP Screen" />
+    </div>
+    <div class="screen-status" id="screenStatus">Waiting for agent...</div>
+  </div>
+</div>
 
-    let currentMode = 'browser';
+<!-- ── Input Bar ───────────────────────────────────────────────────────────── -->
+<div class="input-bar">
+  <input type="text" class="input-text" id="inputText"
+         placeholder="Ask the SAP agent... e.g. Login to SAP and find vendor VEND-001"
+         onkeydown="handleInputKey(event)" />
 
-    const BROWSER_PLACEHOLDER = 'Tell the Lilly SAP agent what to do... e.g. Login to SAP and find equipment EQ-12345';
-    const API_PLACEHOLDER     = 'Ask the SAP database anything... e.g. Show me all equipment under maintenance';
+  <div class="file-upload-area" id="fileUploadArea">
+    <span id="fileLabel">Click or drag a PDF invoice to upload</span>
+    <input type="file" id="fileInput" accept=".pdf" onchange="handleFileSelect(event)" />
+  </div>
 
-    function setMode(mode) {
-      currentMode = mode;
-      if (mode === 'api') {
-        btnApi.className     = 'mode-btn active-api';
-        btnBrowser.className = 'mode-btn';
-        splitPanels.classList.add('api-mode');
-        userInput.placeholder = API_PLACEHOLDER;
-        leftPanelHeader.textContent = '⚡ API Query Mode — Database Direct';
-      } else {
-        btnBrowser.className = 'mode-btn active-browser';
-        btnApi.className     = 'mode-btn';
-        splitPanels.classList.remove('api-mode');
-        userInput.placeholder = BROWSER_PLACEHOLDER;
-        leftPanelHeader.textContent = 'Agent Activity';
-      }
+  <button class="send-btn" id="sendBtn" onclick="handleSend()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>
+    Send
+  </button>
+</div>
+
+<script>
+/* ── Welcome Hero ──────────────────────────────────────────────────────────── */
+const SAMPLE_PROMPTS = {
+  sap: {
+    browser: [
+      { icon: '🔐', text: 'Login to SAP and navigate to Vendor Master' },
+      { icon: '📋', text: 'Open PO-2026-0001 and show me the line items' },
+      { icon: '🏭', text: 'Navigate to the Invoice Processing page and show me posted invoices' },
+      { icon: '📝', text: 'Go to vendor VEND-002 detail page and read the contact info' },
+    ],
+    api: [
+      { icon: '📊', text: 'Show me all open purchase orders with vendor names and amounts' },
+      { icon: '🔍', text: 'Which vendor has the highest total PO value?' },
+      { icon: '✏️', text: 'Update VEND-003 payment terms to Net60' },
+      { icon: '🧾', text: 'Show me all posted invoices with their vendor details' },
+    ],
+    pdf: [],
+  },
+  salesforce: {
+    browser: [
+      { icon: '🏢', text: 'Navigate to Accounts and show me all active vendors' },
+      { icon: '💼', text: 'Open the Chromatography Columns opportunity and show details' },
+      { icon: '👤', text: 'Go to Contacts and find all contacts at Pfizer' },
+      { icon: '🎯', text: 'Navigate to Leads and show me all new leads' },
+    ],
+    api: [
+      { icon: '📊', text: 'Show me all open opportunities with amounts' },
+      { icon: '🔍', text: 'Which account has the highest annual revenue?' },
+      { icon: '✏️', text: 'Update the Packaging Materials opportunity stage to Closed Won' },
+      { icon: '👥', text: 'Show me all contacts and their accounts' },
+    ],
+    pdf: [],
+  },
+};
+
+function showWelcome() {
+  const hero = document.getElementById('welcomeHero');
+  if (!hero) return;
+  hero.style.display = 'flex';
+
+  const promptsContainer = hero.querySelector('.welcome-prompts');
+  const noteEl = hero.querySelector('.welcome-note');
+
+  if (currentMode === 'pdf') {
+    promptsContainer.innerHTML = '';
+    noteEl.style.display = 'block';
+  } else {
+    noteEl.style.display = 'none';
+    const prompts = SAMPLE_PROMPTS[currentSystem][currentMode] || [];
+    promptsContainer.innerHTML = prompts.map(p =>
+      `<div class="welcome-prompt" onclick="usePrompt(this)" data-prompt="${p.text.replace(/"/g, '&quot;')}">
+        <div class="welcome-prompt-icon ${currentMode}">${p.icon}</div>
+        <div class="welcome-prompt-text">${p.text}</div>
+       </div>`
+    ).join('');
+  }
+}
+
+function hideWelcome() {
+  const hero = document.getElementById('welcomeHero');
+  if (hero) hero.style.display = 'none';
+}
+
+function usePrompt(el) {
+  const text = el.dataset.prompt;
+  if (!text) return;
+  hideWelcome();
+  inputText.value = text;
+  handleSend();
+}
+
+/* ── State ──────────────────────────────────────────────────────────────────── */
+let currentSystem = 'sap';
+let currentMode   = 'browser';
+let inputEnabled  = true;
+let selectedFile  = null;
+let activeReader  = null;
+
+const BASE = 'http://localhost:8000';
+
+/* ── DOM refs ───────────────────────────────────────────────────────────────── */
+const chatPanel     = document.getElementById('chatPanel');
+const chatMessages  = document.getElementById('chatMessages');
+const screenPanel   = document.getElementById('screenPanel');
+const screenView    = document.getElementById('screenView');
+const screenImg     = document.getElementById('screenImg');
+const screenPlaceholder = document.getElementById('screenPlaceholder');
+const screenStatus  = document.getElementById('screenStatus');
+const inputText     = document.getElementById('inputText');
+const fileUploadArea = document.getElementById('fileUploadArea');
+const fileInput     = document.getElementById('fileInput');
+const fileLabel     = document.getElementById('fileLabel');
+const sendBtn       = document.getElementById('sendBtn');
+
+/* ── System Management ──────────────────────────────────────────────────────── */
+function setSystem(system) {
+  currentSystem = system;
+
+  // Update system button styles
+  document.getElementById('btnSAP').classList.remove('active-sap', 'active-sf');
+  document.getElementById('btnSF').classList.remove('active-sap', 'active-sf');
+  if (system === 'sap') {
+    document.getElementById('btnSAP').classList.add('active-sap');
+  } else {
+    document.getElementById('btnSF').classList.add('active-sf');
+  }
+
+  // Reset to browser mode when switching systems
+  setMode('browser');
+}
+
+/* ── Mode Management ────────────────────────────────────────────────────────── */
+function setMode(mode) {
+  currentMode = mode;
+
+  // Update mode button styles
+  ['btnBrowser', 'btnApi', 'btnPdf'].forEach(id => {
+    document.getElementById(id).classList.remove('active', 'active-pdf');
+  });
+  if (mode === 'browser') document.getElementById('btnBrowser').classList.add('active');
+  else if (mode === 'api') document.getElementById('btnApi').classList.add('active');
+  else if (mode === 'pdf') document.getElementById('btnPdf').classList.add('active-pdf');
+
+  if (mode === 'browser') {
+    chatPanel.classList.remove('full-width');
+    screenPanel.classList.remove('hidden');
+    inputText.style.display = '';
+    fileUploadArea.style.display = 'none';
+    inputText.placeholder = 'Ask the SAP agent... e.g. Login to SAP and find vendor VEND-001';
+    sendBtn.classList.remove('pdf-send');
+    sendBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Send';
+  } else if (mode === 'api') {
+    chatPanel.classList.add('full-width');
+    screenPanel.classList.add('hidden');
+    inputText.style.display = '';
+    fileUploadArea.style.display = 'none';
+    inputText.placeholder = 'Query the database... e.g. Show me all open purchase orders with vendor details';
+    sendBtn.classList.remove('pdf-send');
+    sendBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Send';
+  } else if (mode === 'pdf') {
+    chatPanel.classList.add('full-width');
+    screenPanel.classList.add('hidden');
+    inputText.style.display = 'none';
+    fileUploadArea.style.display = 'flex';
+    sendBtn.classList.add('pdf-send');
+    sendBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Upload';
+    resetFileInput();
+  }
+
+  showWelcome();
+}
+
+/* ── File Handling ──────────────────────────────────────────────────────────── */
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (file) {
+    selectedFile = file;
+    fileLabel.textContent = file.name;
+    fileUploadArea.classList.add('has-file');
+  }
+}
+
+function resetFileInput() {
+  selectedFile = null;
+  fileInput.value = '';
+  fileLabel.textContent = 'Click or drag a PDF invoice to upload';
+  fileUploadArea.classList.remove('has-file');
+}
+
+/* ── Input ──────────────────────────────────────────────────────────────────── */
+function handleInputKey(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    handleSend();
+  }
+}
+
+function handleSend() {
+  if (!inputEnabled) return;
+  if (currentMode === 'pdf') {
+    uploadPdf();
+  } else {
+    sendMessage();
+  }
+}
+
+function setInputEnabled(enabled) {
+  inputEnabled = enabled;
+  inputText.disabled = !enabled;
+  sendBtn.disabled = !enabled;
+}
+
+/* ── Send Text Message ──────────────────────────────────────────────────────── */
+function sendMessage() {
+  const text = inputText.value.trim();
+  if (!text) return;
+
+  hideWelcome();
+  appendMsg(msgUser(text));
+  inputText.value = '';
+  setInputEnabled(false);
+
+  const url = currentSystem === 'sap'
+    ? (currentMode === 'browser' ? `${BASE}/sap-chat` : `${BASE}/api/query`)
+    : (currentMode === 'browser' ? `${BASE}/sf-browser-chat` : `${BASE}/sf-query`);
+
+  streamRequest(url, { message: text });
+}
+
+/* ── Upload PDF ─────────────────────────────────────────────────────────────── */
+function uploadPdf() {
+  if (!selectedFile) return;
+
+  hideWelcome();
+  appendMsg(msgUser(`Uploading: ${selectedFile.name}`));
+  setInputEnabled(false);
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+
+  streamRequest(`${BASE}/pdf-upload`, form, true);
+  resetFileInput();
+}
+
+/* ── SSE Stream Reader ──────────────────────────────────────────────────────── */
+async function streamRequest(url, body, isFormData = false) {
+  try {
+    const opts = { method: 'POST' };
+    if (isFormData) {
+      opts.body = body;
+    } else {
+      opts.headers = { 'Content-Type': 'application/json' };
+      opts.body = JSON.stringify(body);
     }
 
-    // Enter key to send
-    userInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-      }
-    });
-
-    function setInputEnabled(enabled) {
-      userInput.disabled  = !enabled;
-      sendBtn.disabled    = !enabled;
+    const response = await fetch(url, opts);
+    if (!response.ok) {
+      appendMsg(msgError(`HTTP ${response.status}: ${response.statusText}`));
+      setInputEnabled(true);
+      return;
     }
 
-    function scrollToBottom() {
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
+    const reader = response.body.getReader();
+    activeReader = reader;
+    const decoder = new TextDecoder();
+    let buffer = '';
 
-    function formatTimestamp() {
-      return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-    function updateScreen(b64) {
-      if (!b64) return;
-      screenImage.classList.remove('visible');
-      setTimeout(() => {
-        screenImg.src = 'data:image/png;base64,' + b64;
-        screenPlaceholder.style.display = 'none';
-        screenImage.classList.add('visible');
-      }, 100);
-      statusTime.textContent = formatTimestamp();
-    }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
 
-    function updateStatus(step, success) {
-      statusStep.textContent = step || '';
-      if (success === true) {
-        statusAction.textContent = '✅ Success';
-        statusAction.className = 'status-action success';
-      } else if (success === false) {
-        statusAction.textContent = '❌ Failed';
-        statusAction.className = 'status-action failed';
-      } else {
-        statusAction.textContent = '';
-        statusAction.className = 'status-action';
-      }
-    }
-
-    function addMessage(el) {
-      chatMessages.appendChild(el);
-      scrollToBottom();
-    }
-
-    function msgThinking(text) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-thinking';
-      d.textContent = '🤔 ' + text;
-      addMessage(d);
-    }
-
-    function msgToolCall(toolName, inputText) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-tool';
-      d.innerHTML = `<div class="tool-header">🔧 Calling: ${escapeHtml(toolName)}</div>
-                     <div class="tool-input">Input: ${escapeHtml(inputText)}</div>`;
-      addMessage(d);
-    }
-
-    function msgToolResult(text) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-tool-result';
-      d.textContent = '✅ ' + text;
-      addMessage(d);
-    }
-
-    function msgScreenshot(b64) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-screenshot';
-      d.innerHTML = `<img src="data:image/png;base64,${b64}" alt="Agent Vision Snapshot" />
-                     <div class="screenshot-label">Agent Vision Snapshot</div>`;
-      addMessage(d);
-    }
-
-    function msgError(text) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-error';
-      d.textContent = '❌ ' + text;
-      addMessage(d);
-    }
-
-    function msgFinal(text) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-final';
-      const inner = document.createElement('div');
-      inner.className = 'markdown-body';
-      inner.innerHTML = marked.parse(text);
-      d.appendChild(inner);
-      addMessage(d);
-    }
-
-    function msgUser(text) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-user';
-      d.textContent = text;
-      addMessage(d);
-    }
-
-    function msgApproval(summary, onApprove, onCancel) {
-      const d = document.createElement('div');
-      d.className = 'msg msg-approval';
-      d.innerHTML = `
-        <div class="approval-title">📋 SAP Document Approval</div>
-        <div class="approval-summary">${escapeHtml(summary)}</div>
-        <div class="approval-warning">⚠️ This action cannot be undone</div>
-        <div class="approval-actions">
-          <button class="btn-approve" id="approveBtn">✅ Approve</button>
-          <button class="btn-cancel" id="cancelBtn">❌ Cancel</button>
-        </div>`;
-      addMessage(d);
-      d.querySelector('#approveBtn').addEventListener('click', () => {
-        d.querySelector('.approval-actions').innerHTML = '<span style="color:#f0c040;font-size:12px;">Processing...</span>';
-        onApprove();
-      });
-      d.querySelector('#cancelBtn').addEventListener('click', () => {
-        d.querySelector('.approval-actions').innerHTML = '<span style="color:#f06060;font-size:12px;">Cancelled</span>';
-        onCancel();
-      });
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function handleEvent(evt) {
-      console.log("SSE event received:", evt.type, JSON.stringify(evt).substring(0, 100));
-
-      const type = evt.type;
-
-      // Update SAP screen if screenshot present at top level
-      if (evt.screenshot) {
-        console.log("Screenshot received, length:", evt.screenshot?.length);
-        updateScreen(evt.screenshot);
-      }
-
-      switch (type) {
-        case 'thinking':
-          msgThinking(evt.content || evt.message || evt.text || '');
-          updateStatus(evt.content || evt.message || 'Thinking...', null);
-          break;
-
-        case 'tool_call':
-          msgToolCall(evt.tool || evt.name || 'tool', evt.input || JSON.stringify(evt));
-          updateStatus('Calling: ' + (evt.tool || evt.name || 'tool'), null);
-          break;
-
-        case 'tool_result':
-          msgToolResult(evt.content || evt.result || evt.message || evt.text || '');
-          updateStatus(evt.content || evt.message || 'Tool completed', true);
-          break;
-
-        case 'screenshot':
-          console.log("Screenshot event, length:", evt.screenshot?.length);
-          if (evt.screenshot) {
-            updateScreen(evt.screenshot);
-          }
-          updateStatus(evt.content || evt.step || 'Screen captured', true);
-          break;
-
-        case 'error':
-          msgError(evt.content || evt.message || evt.error || 'An error occurred');
-          updateStatus('Error', false);
-          break;
-
-        case 'final':
-          msgFinal(evt.content || evt.message || evt.text || '');
-          updateStatus('Agent completed task', true);
-          setInputEnabled(true);
-          break;
-
-        case 'done':
-          updateStatus('Agent completed task', true);
-          setInputEnabled(true);
-          break;
-
-        case 'sap_approval': {
-          setInputEnabled(false);
-          msgApproval(
-            (typeof evt.summary === 'string' ? evt.summary : JSON.stringify(evt.summary)) || evt.content || evt.message || 'Please review this SAP action.',
-            async () => {
-              await streamRequest('http://localhost:8000/approve-sap-post', {});
-              setInputEnabled(true);
-            },
-            () => {
-              const d = document.createElement('div');
-              d.className = 'msg msg-thinking';
-              d.textContent = 'Action cancelled by user.';
-              addMessage(d);
-              updateStatus('Action cancelled', false);
-              setInputEnabled(true);
-            }
-          );
-          break;
-        }
-
-        case 'sap_update_approval': {
-          setInputEnabled(false);
-          const equipmentId = evt.equipment_id || '';
-          const updates = evt.updates || {};
-          const fields = evt.changed_fields || Object.keys(updates);
-
-          const tableRows = fields.map(f =>
-            `<tr>
-              <td style="padding:3px 12px 3px 0;color:#f0c040;font-size:12px;">${escapeHtml(f)}</td>
-              <td style="padding:3px 0;color:var(--text-secondary);font-size:12px;">${escapeHtml(String(updates[f] ?? ''))}</td>
-            </tr>`
-          ).join('');
-
-          const d = document.createElement('div');
-          d.className = 'msg msg-approval';
-          d.innerHTML = `
-            <div class="approval-title">✏️ SAP DB Update Approval</div>
-            <div class="approval-summary">
-              Equipment: <strong style="color:#fff;">${escapeHtml(equipmentId)}</strong>
-              <table style="margin-top:8px;border-collapse:collapse;width:100%;">
-                <thead><tr>
-                  <th style="text-align:left;padding:2px 12px 4px 0;font-size:11px;color:var(--text-muted);font-weight:600;">Field</th>
-                  <th style="text-align:left;padding:2px 0 4px 0;font-size:11px;color:var(--text-muted);font-weight:600;">New Value</th>
-                </tr></thead>
-                <tbody>${tableRows}</tbody>
-              </table>
-            </div>
-            <div class="approval-warning">⚠️ This will modify the equipment database record</div>
-            <div class="approval-actions">
-              <button class="btn-approve" id="updateApproveBtn">✅ Approve Update</button>
-              <button class="btn-cancel" id="updateCancelBtn">❌ Cancel</button>
-            </div>`;
-          addMessage(d);
-
-          d.querySelector('#updateApproveBtn').addEventListener('click', async () => {
-            d.querySelector('.approval-actions').innerHTML = '<span style="color:#f0c040;font-size:12px;">Processing...</span>';
-            try {
-              await streamRequest('http://localhost:8000/approve-sap-update', {
-                equipment_id: equipmentId,
-                updates: updates,
-              });
-            } catch (err) {
-              msgError('Update failed: ' + err.message);
-            }
-            setInputEnabled(true);
-          });
-
-          d.querySelector('#updateCancelBtn').addEventListener('click', () => {
-            d.querySelector('.approval-actions').innerHTML = '<span style="color:#f06060;font-size:12px;">Update cancelled</span>';
-            const cd = document.createElement('div');
-            cd.className = 'msg msg-thinking';
-            cd.textContent = 'Update cancelled by user.';
-            addMessage(cd);
-            updateStatus('Update cancelled', false);
-            setInputEnabled(true);
-          });
-          break;
-        }
-
-        default:
-          // If it has a content or message field, show as thinking
-          if (evt.content || evt.message) {
-            msgThinking(evt.content || evt.message);
-          }
-      }
-    }
-
-    async function streamRequest(url, body) {
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      if (!resp.ok) {
-        msgError('Server error: ' + resp.status);
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        // Process complete SSE lines
-        const lines = buffer.split('\n');
-        buffer = lines.pop(); // keep incomplete line
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith(':')) continue;
-
-          if (trimmed.startsWith('data:')) {
-            const jsonStr = trimmed.slice(5).trim();
-            if (jsonStr === '[DONE]') continue;
-            try {
-              const evt = JSON.parse(jsonStr);
-              handleEvent(evt);
-            } catch {
-              // Not JSON — ignore or show raw
-            }
-          }
-        }
-      }
-
-      // Process any remaining buffer
-      if (buffer.trim().startsWith('data:')) {
-        const jsonStr = buffer.trim().slice(5).trim();
-        if (jsonStr && jsonStr !== '[DONE]') {
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('data: ')) {
           try {
-            const evt = JSON.parse(jsonStr);
+            const evt = JSON.parse(trimmed.slice(6));
             handleEvent(evt);
-          } catch { /* ignore */ }
+          } catch (e) {
+            /* skip malformed JSON */
+          }
         }
       }
     }
 
-    async function sendMessage() {
-      const text = userInput.value.trim();
-      if (!text) return;
-
-      msgUser(text);
-      userInput.value = '';
-      setInputEnabled(false);
-      updateStatus('Agent is running...', null);
-
-      const endpoint = currentMode === 'api'
-        ? 'http://localhost:8000/api/query'
-        : 'http://localhost:8000/sap-chat';
-
+    /* Process any remaining buffer */
+    if (buffer.trim().startsWith('data: ')) {
       try {
-        await streamRequest(endpoint, { message: text });
-      } catch (err) {
-        msgError('Connection error: ' + err.message);
-        updateStatus('Connection failed', false);
-        setInputEnabled(true);
-      }
+        const evt = JSON.parse(buffer.trim().slice(6));
+        handleEvent(evt);
+      } catch (e) { /* skip */ }
     }
-  </script>
+  } catch (err) {
+    appendMsg(msgError(`Connection error: ${err.message}`));
+  } finally {
+    activeReader = null;
+    setInputEnabled(true);
+  }
+}
+
+/* ── Event Dispatcher ───────────────────────────────────────────────────────── */
+function handleEvent(evt) {
+  switch (evt.type) {
+    case 'thinking':
+    case 'extraction':
+      appendMsg(msgThinking(evt.content));
+      break;
+
+    case 'tool_call':
+      appendMsg(msgToolCall(evt.tool || 'Tool', evt.input || evt.content));
+      break;
+
+    case 'tool_result':
+      appendMsg(msgToolResult(evt.content));
+      break;
+
+    case 'screenshot':
+      updateScreen(evt.screenshot, evt.content);
+      break;
+
+    case 'error':
+      appendMsg(msgError(evt.content));
+      break;
+
+    case 'final':
+      appendMsg(msgFinal(evt.content));
+      break;
+
+    case 'done':
+      setInputEnabled(true);
+      break;
+
+    case 'sap_approval':
+      appendMsg(msgSapApproval(evt));
+      break;
+
+    case 'sap_update_approval':
+      appendMsg(msgUpdateApproval(evt));
+      break;
+
+    case 'preview':
+      appendMsg(msgPreview(evt.data));
+      break;
+
+    case 'doc_posted':
+      appendMsg(msgSuccess(`Document ${evt.doc_number || ''} posted successfully for invoice ${evt.invoice_number || ''}`));
+      break;
+
+    default:
+      if (evt.content) appendMsg(msgThinking(evt.content));
+  }
+}
+
+/* ── Screenshot ─────────────────────────────────────────────────────────────── */
+function updateScreen(base64, label) {
+  if (!base64) return;
+  screenPlaceholder.style.display = 'none';
+  screenImg.style.opacity = '0';
+  screenImg.style.display = 'block';
+  screenImg.src = base64.startsWith('data:') ? base64 : `data:image/png;base64,${base64}`;
+  screenImg.onload = () => { screenImg.style.opacity = '1'; };
+  screenStatus.textContent = label || 'Screen updated';
+}
+
+/* ── Message Builders ───────────────────────────────────────────────────────── */
+function msgUser(text) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-user';
+  el.textContent = text;
+  return el;
+}
+
+function msgThinking(text) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-thinking';
+  el.textContent = text;
+  return el;
+}
+
+function msgToolCall(tool, input) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-tool-call';
+  el.innerHTML = `
+    <div class="tool-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+      ${escapeHtml(tool)}
+    </div>
+    <div class="tool-input">${escapeHtml(typeof input === 'string' ? input : JSON.stringify(input, null, 2))}</div>`;
+  return el;
+}
+
+function msgToolResult(text) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-tool-result';
+  el.textContent = typeof text === 'string' ? text : JSON.stringify(text, null, 2);
+  return el;
+}
+
+function msgError(text) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-error';
+  el.innerHTML = `<strong>Error:</strong> ${escapeHtml(text)}`;
+  return el;
+}
+
+function msgFinal(markdown) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-final';
+  el.innerHTML = marked.parse(markdown || '');
+  return el;
+}
+
+function msgSuccess(text) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-success';
+  el.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ${escapeHtml(text)}`;
+  return el;
+}
+
+function msgPreview(data) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-preview';
+  if (!data || typeof data !== 'object') {
+    el.textContent = 'No preview data available.';
+    return el;
+  }
+  let html = '<table><tbody>';
+  for (const [key, value] of Object.entries(data)) {
+    html += `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(String(value ?? ''))}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  el.innerHTML = html;
+  return el;
+}
+
+/* ── SAP Post Approval Card ─────────────────────────────────────────────────── */
+function msgSapApproval(evt) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-approval';
+
+  const summary = evt.summary || {};
+  let summaryHtml = '';
+  if (Object.keys(summary).length > 0) {
+    summaryHtml = '<table><tbody>';
+    for (const [k, v] of Object.entries(summary)) {
+      summaryHtml += `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(String(v ?? ''))}</td></tr>`;
+    }
+    summaryHtml += '</tbody></table>';
+  }
+
+  el.innerHTML = `
+    <div class="approval-header">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      SAP Posting Approval Required
+    </div>
+    <div class="approval-body">
+      ${escapeHtml(evt.content || '')}
+      ${summaryHtml}
+    </div>
+    <div class="approval-actions">
+      <button class="btn-approve" data-action="approve">Approve</button>
+      <button class="btn-cancel" data-action="cancel">Cancel</button>
+    </div>`;
+
+  const approveBtn = el.querySelector('[data-action="approve"]');
+  const cancelBtn = el.querySelector('[data-action="cancel"]');
+  const actionsDiv = el.querySelector('.approval-actions');
+
+  approveBtn.addEventListener('click', () => {
+    actionsDiv.innerHTML = '<div class="approval-status processing">Processing...</div>';
+    streamRequest(`${BASE}/approve-sap-post`, evt.payload || summary);
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    actionsDiv.innerHTML = '<div class="approval-status cancelled">Cancelled by user</div>';
+  });
+
+  return el;
+}
+
+/* ── DB Update Approval Card ────────────────────────────────────────────────── */
+function msgUpdateApproval(evt) {
+  const el = document.createElement('div');
+  el.className = 'msg msg-approval';
+
+  const updates = evt.updates || {};
+  const changedFields = evt.changed_fields || Object.keys(updates);
+
+  let changesHtml = '<table><thead><tr><th>Field</th><th>New Value</th></tr></thead><tbody>';
+  for (const field of changedFields) {
+    changesHtml += `<tr><td>${escapeHtml(field)}</td><td>${escapeHtml(String(updates[field] ?? ''))}</td></tr>`;
+  }
+  changesHtml += '</tbody></table>';
+
+  el.innerHTML = `
+    <div class="approval-header">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Database Update Approval Required
+    </div>
+    <div class="approval-body">
+      ${escapeHtml(evt.content || '')}
+      <div style="margin-top:6px;font-size:12px;color:#666;">
+        <strong>Table:</strong> ${escapeHtml(evt.table || '')} &nbsp;|&nbsp;
+        <strong>Record:</strong> ${escapeHtml(evt.record_id || '')}
+      </div>
+      ${changesHtml}
+    </div>
+    <div class="approval-actions">
+      <button class="btn-approve" data-action="approve">Approve</button>
+      <button class="btn-cancel" data-action="cancel">Cancel</button>
+    </div>`;
+
+  const approveBtn = el.querySelector('[data-action="approve"]');
+  const cancelBtn = el.querySelector('[data-action="cancel"]');
+  const actionsDiv = el.querySelector('.approval-actions');
+
+  approveBtn.addEventListener('click', () => {
+    actionsDiv.innerHTML = '<div class="approval-status processing">Processing...</div>';
+    streamRequest(`${BASE}/approve-sap-update`, {
+      table: evt.table,
+      record_id: evt.record_id,
+      updates: evt.updates
+    });
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    actionsDiv.innerHTML = '<div class="approval-status cancelled">Cancelled by user</div>';
+  });
+
+  return el;
+}
+
+/* ── Helpers ─────────────────────────────────────────────────────────────────── */
+function appendMsg(el) {
+  chatMessages.appendChild(el);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function escapeHtml(str) {
+  if (typeof str !== 'string') return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* ── Init ──────────────────────────────────────────────────────────────────── */
+showWelcome();
+</script>
 </body>
 </html>

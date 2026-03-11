@@ -1,5 +1,5 @@
 """
-main.py
+backend/main.py
 Application entry point. Creates the FastAPI app, registers routers, and runs uvicorn.
 No tool definitions, no prompts, no agent logic, no database calls.
 """
@@ -22,6 +22,10 @@ from routers.chat import router as chat_router
 from routers.approvals import router as approvals_router
 from routers.db_routes import router as db_router
 from routers.api_routes import router as api_router
+from routers.pdf_routes import router as pdf_router
+from salesforce.sf_routes import router as sf_router
+from salesforce.sf_db_routes import router as sf_db_router
+from salesforce.sf_browser_routes import router as sf_browser_router
 
 # ── App ────────────────────────────────────────────────────────────────────────
 
@@ -39,8 +43,12 @@ app.add_middleware(
 
 app.include_router(chat_router)
 app.include_router(approvals_router)
-app.include_router(db_router)       # prefix="/db" defined on the router itself
+app.include_router(db_router)
 app.include_router(api_router)
+app.include_router(pdf_router)
+app.include_router(sf_router)
+app.include_router(sf_db_router)
+app.include_router(sf_browser_router)
 
 # ── Health ─────────────────────────────────────────────────────────────────────
 
